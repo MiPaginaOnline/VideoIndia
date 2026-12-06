@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Vídeo</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    height: 100%;
+    background: #000;
+    color: #fff;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    overflow: hidden;
+  }
+  .stage {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(ellipse at center, #141414 0%, #000 70%);
+  }
+  video {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    background: #000;
+    outline: none;
+  }
+
+  /* Botón de reproducir inicial */
+  .play {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    background: rgba(0,0,0,.35);
+    border: 0;
+    cursor: pointer;
+    color: #fff;
+    transition: opacity .4s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .play.hidden { opacity: 0; pointer-events: none; }
+  .play .circle {
+    width: 84px; height: 84px;
+    border-radius: 50%;
+    background: rgba(255,255,255,.12);
+    border: 1px solid rgba(255,255,255,.35);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    display: flex; align-items: center; justify-content: center;
+    transition: transform .25s ease, background .25s ease;
+    animation: pulse 2.4s ease-in-out infinite;
+  }
+  .play:hover .circle { transform: scale(1.06); background: rgba(255,255,255,.2); }
+  .play svg { width: 30px; height: 30px; margin-left: 5px; fill: #fff; }
+  .play span {
+    font-size: 12px;
+    letter-spacing: .25em;
+    text-transform: uppercase;
+    opacity: .75;
+  }
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(255,255,255,.25); }
+    50%      { box-shadow: 0 0 0 16px rgba(255,255,255,0); }
+  }
+
+  /* Botón de pantalla completa */
+  .fs {
+    position: absolute;
+    top: max(16px, env(safe-area-inset-top));
+    right: max(16px, env(safe-area-inset-right));
+    width: 44px; height: 44px;
+    border-radius: 50%;
+    border: 1px solid rgba(255,255,255,.25);
+    background: rgba(0,0,0,.45);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    transition: opacity .4s ease, background .2s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .fs:hover { background: rgba(255,255,255,.15); }
+  .fs svg { width: 20px; height: 20px; stroke: #fff; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .fs.idle { opacity: 0; pointer-events: none; }
+
+  /* Aviso de girar el móvil (vídeo horizontal) */
+  .rotate {
+    position: absolute;
+    bottom: max(24px, env(safe-area-inset-bottom));
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 12px;
+    letter-spacing: .08em;
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: rgba(255,255,255,.08);
+    border: 1px solid rgba(255,255,255,.15);
+    opacity: 0;
+    transition: opacity .5s ease;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+  @media (orientation: portrait) and (max-width: 700px) {
+    .rotate.show { opacity: .8; }
+  }
+</style>
+</head>
+<body>
+  <main class="stage" id="stage">
+    <video id="v" src="video.mp4" poster="poster.jpg" playsinline preload="metadata"></video>
+
+    <button class="play" id="play" aria-label="Reproducir vídeo">
+      <div class="circle">
+        <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+      </div>
+      <span>Reproducir</span>
+    </button>
+
+    <button class="fs" id="fs" aria-label="Pantalla completa">
+      <svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+    </button>
+
+    <div class="rotate" id="rotate">↻ Gira el móvil para verlo en grande</div>
+  </main>
+
+<script>
+  const v = document.getElementById('v');
+  const play = document.getElementById('play');
+  const fs = document.getElementById('fs');
+  const stage = document.getElementById('stage');
+  const rotate = document.getElementById('rotate');
+
+  // Pantalla completa (incluye iPhone, que solo permite fullscreen nativo del vídeo)
+  function goFullscreen() {
+    const el = stage;
+    if (document.fullscreenElement || document.webkitFullscreenElement) {
+      (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      return;
+    }
+    if (el.requestFullscreen) {
+      el.requestFullscreen().then(() => {
+        if (screen.orientation && screen.orientation.lock) {
+          screen.orientation.lock('landscape').catch(() => {});
+        }
+      }).catch(() => {});
+    } else if (el.webkitRequestFullscreen) {
+      el.webkitRequestFullscreen();
+    } else if (v.webkitEnterFullscreen) {
+      v.webkitEnterFullscreen(); // iOS Safari
+    }
+  }
+
+  play.addEventListener('click', () => {
+    v.controls = true;
+    v.play().catch(() => {});
+  });
+
+  v.addEventListener('play', () => {
+    play.classList.add('hidden');
+    rotate.classList.add('show');
+    setTimeout(() => rotate.classList.remove('show'), 4000);
+  });
+
+  v.addEventListener('ended', () => {
+    play.classList.remove('hidden');
+    play.querySelector('span').textContent = 'Volver a ver';
+  });
+
+  fs.addEventListener('click', goFullscreen);
+  v.addEventListener('dblclick', goFullscreen);
+
+  // El botón de pantalla completa se oculta solo mientras se reproduce
+  let t;
+  function wake() {
+    fs.classList.remove('idle');
+    clearTimeout(t);
+    t = setTimeout(() => { if (!v.paused) fs.classList.add('idle'); }, 2500);
+  }
+  ['mousemove', 'touchstart', 'click'].forEach(e => document.addEventListener(e, wake, { passive: true }));
+  v.addEventListener('pause', wake);
+  wake();
+</script>
+</body>
+</html>
